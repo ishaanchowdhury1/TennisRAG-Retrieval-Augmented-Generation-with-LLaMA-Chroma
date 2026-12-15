@@ -1,101 +1,89 @@
-# TennisRAG: Retrieval-Augmented Generation with LLaMA & Chroma
+# TennisRAG: Retrieval-Augmented Generation with Llama and ChromaDB
 
-A from-scratch RAG pipeline that answers natural language questions about tennis using semantic search over a custom knowledge base, powered by LLaMA 3.2 and ChromaDB.
+A small RAG pipeline that answers tennis questions from a Markdown knowledge base. It finds the most relevant sections with semantic search, then lets Llama 3.2 answer using only those sections. If nothing in the knowledge base is close enough, it says "I don't know".
 
----
-
-## How It Works
+## How it works
 
 ```
 tennis_details.md
-      |
-      v
-Markdown Splitter  →  Text Chunks
-      |
-      v
-HuggingFace Embeddings (all-MiniLM-L6-v2)
-      |
-      v
-ChromaDB Vector Store
-      |
-      v
-User Query  →  Similarity Search  →  Retrieved Context
-                                            |
-                                            v
-                                    LLaMA 3.2 (1B)  →  Answer
+      │
+      ▼
+Markdown splitter (one chunk per ## section)
+      │
+      ▼
+MiniLM embeddings (all-MiniLM-L6-v2)
+      │
+      ▼
+ChromaDB vector store (in memory)
+      │
+User question ─► similarity search ─► best 2 chunks
+                                           │
+                                           ▼
+                              Llama 3.2 1B Instruct ─► answer
 ```
-
----
 
 ## Features
 
-- Markdown-aware document chunking via `MarkdownHeaderTextSplitter`
-- Semantic embeddings using `all-MiniLM-L6-v2` (sentence-transformers)
-- Vector storage and retrieval with ChromaDB
-- Threshold-based fallback — returns "I don't know" when similarity score is too low
-- Text generation with `meta-llama/Llama-3.2-1B` via HuggingFace Transformers
+- **Markdown-aware chunking:** one chunk per `##` section, with the section title kept in the text
+- **Semantic search:** `all-MiniLM-L6-v2` embeddings and ChromaDB
+- **"I don't know" guard:** if the best match is too far away (score above the threshold), the model is not asked at all
+- **Grounded answers:** Llama is told to answer only from the retrieved text
+- **Runs out of the box:** a sample knowledge base `tennis_details.md` is included. You can replace it with your own, as long as it uses `##` headers.
 
----
+## Run it
 
-## Setup
+You need Python 3.10 or newer.
 
-### 1. Install dependencies
+1. Clone and install:
+
 ```bash
-pip install langchain_community langchain_text_splitters chromadb sentence-transformers transformers huggingface_hub
+git clone https://github.com/ishaanchowdhury1/TennisRAG-Retrieval-Augmented-Generation-with-LLaMA-Chroma.git
+cd TennisRAG-Retrieval-Augmented-Generation-with-LLaMA-Chroma
+pip install -r requirements.txt
 ```
 
-### 2. Add your tennis knowledge base
-Place your `tennis_details.md` file in the project root. The file should use `##` headers for each topic section.
+2. Llama 3.2 is a gated model. Accept its license at https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct, then set your Hugging Face token as an environment variable named `HF_TOKEN`.
 
-### 3. Authenticate with HuggingFace
-```python
-from huggingface_hub import login
-login()  # Enter your HF token when prompted
-```
-> LLaMA 3.2 is a gated model — you need to request access at huggingface.co/meta-llama
+3. Run:
 
-### 4. Run
 ```bash
 python Tennis.py
 ```
 
----
+The script asks three test questions: two about tennis, and one that is not in the knowledge base (it should answer "I don't know the answer").
 
-## Example
+## Settings you can change
 
-```
-Q: What is tennis?
-A: Tennis is a racket sport played between two players (singles) or two teams of two (doubles)...
+In `Tennis.py`, the function `retrieve_and_generate(query, k=2, threshold=1.0)`:
 
-Q: What is a gated model?
-A: I don't know the answer
-```
+- `k`: how many chunks to retrieve
+- `threshold`: how close a chunk must be to count. Lower score means a closer match. If you get "I don't know" too often, try `1.2`.
 
----
-
-## Tech Stack
-
-| Library | Purpose |
-|---------|---------|
-| `langchain_community` | Document loading |
-| `langchain_text_splitters` | Markdown chunking |
-| `sentence-transformers` | Text embeddings |
-| `chromadb` | Vector database |
-| `transformers` | LLaMA text generation |
-| `huggingface_hub` | Model authentication |
-
----
-
-## Project Structure
+## Project structure
 
 ```
-├── Tennis.py           # Full RAG pipeline
-├── tennis_details.md   # Knowledge base (add your own)
+├── Tennis.py           # the full RAG pipeline
+├── tennis_details.md   # sample knowledge base (replace with your own)
+├── requirements.txt    # Python dependencies
 └── README.md
 ```
 
----
+## Tech stack
+
+| Library | Purpose |
+|---------|---------|
+| langchain-community | Document loading and the Chroma connection |
+| langchain-text-splitters | Markdown header splitting |
+| langchain-huggingface, sentence-transformers | MiniLM embeddings |
+| chromadb | Vector database |
+| transformers | Llama 3.2 text generation |
+
+## Limitations
+
+- It answers from one small Markdown file, and it is a learning project, not a production system.
+- A 1B model can still make mistakes, even with good context. Check the printed context if an answer looks wrong.
+- The first run downloads the models, which can take a few minutes.
 
 ## Author
 
-Ishaan Chowdhury · [@Ishaan20072612](https://github.com/Ishaan20072612)
+Ishaan Chowdhury · [@ishaanchowdhury1](https://github.com/ishaanchowdhury1)
