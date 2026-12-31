@@ -1,5 +1,6 @@
 chromadb>=0.5
 sentence-transformers>=2.7
+rank-bm25>=0.2.2
 transformers>=4.45
 huggingface_hub>=0.25
 torch

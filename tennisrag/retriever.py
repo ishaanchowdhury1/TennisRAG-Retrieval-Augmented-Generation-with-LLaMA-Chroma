@@ -38,16 +38,21 @@ class MiniLMEmbedder:
         self,
         model_name: str = "all-MiniLM-L6-v2",
         normalize_embeddings: bool = True,
+        local_files_only: bool = False,
     ) -> None:
         self.model_name = model_name
         self.normalize_embeddings = normalize_embeddings
+        self.local_files_only = local_files_only
         self._model = None
 
     def _load_model(self):
         if self._model is None:
             from sentence_transformers import SentenceTransformer
 
-            self._model = SentenceTransformer(self.model_name)
+            self._model = SentenceTransformer(
+                self.model_name,
+                local_files_only=self.local_files_only,
+            )
         return self._model
 
     def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
