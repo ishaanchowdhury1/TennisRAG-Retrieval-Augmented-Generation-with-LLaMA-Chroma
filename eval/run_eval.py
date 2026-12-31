@@ -25,11 +25,38 @@ from tennisrag.kb import Chunk, load_chunks
 from tennisrag.retriever import MiniLMEmbedder, RetrievedChunk, Retriever
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+")
+_YEAR_RE = re.compile(r"^(?:1[89]\d{2}|20\d{2})$")
+_ENGLISH_STOPWORDS = frozenset(
+    {
+        "a", "about", "after", "all", "also", "an", "and", "any", "are", "as",
+        "at", "be", "been", "before", "being", "between", "both", "but", "by",
+        "can", "could", "did", "do", "does", "during", "each", "for", "from",
+        "had", "has", "have", "he", "her", "his", "how", "if", "in", "into",
+        "is", "it", "its", "many", "may", "might", "more", "most", "much",
+        "must", "not", "of", "on", "only", "or", "other", "over", "same",
+        "she", "should", "so", "some", "such", "than", "that", "the", "their",
+        "them", "then", "there", "these", "they", "this", "those", "through",
+        "to", "too", "under", "up", "very", "was", "we", "were", "what",
+        "when", "where", "which", "while", "who", "whom", "why", "will",
+        "with", "would", "you", "your",
+    }
+)
 
 
 def tokenize(text: str) -> list[str]:
-    """Lowercase alphanumeric tokenizer shared by BM25 indexing and querying."""
-    return _TOKEN_RE.findall(text.lower())
+    """Lowercase alphanumeric tokenizer that drops stopwords and bare years.
+
+    Intentionally keeps domain terms such as "match" and "shot" because they
+    carry meaning in a tennis corpus; dropping them would overfit to specific
+    cross-sport negative questions.
+    """
+    return [
+        token
+        for token in _TOKEN_RE.findall(text.lower())
+        if len(token) > 1
+        and token not in _ENGLISH_STOPWORDS
+        and not _YEAR_RE.match(token)
+    ]
 
 
 class BM25Retriever:

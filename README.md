@@ -88,20 +88,21 @@ Full per-question error details are saved in [`eval/results.md`](eval/results.md
 | Method | Dev hit@1 | Dev hit@3 | Test hit@1 | Test hit@3 | All hit@1 | All hit@3 |
 |--------|-----------|-----------|------------|------------|-----------|-----------|
 | Dense (MiniLM + Chroma) | 13/16 (81.2%) | 15/16 (93.8%) | 13/17 (76.5%) | 16/17 (94.1%) | 26/33 (78.8%) | 31/33 (93.9%) |
-| BM25 (rank-bm25) | 12/16 (75.0%) | 14/16 (87.5%) | 10/17 (58.8%) | 16/17 (94.1%) | 22/33 (66.7%) | 30/33 (90.9%) |
-| Hybrid (RRF, k=60) | 11/16 (68.8%) | 16/16 (100.0%) | 13/17 (76.5%) | 16/17 (94.1%) | 24/33 (72.7%) | 32/33 (97.0%) |
+| BM25 (rank-bm25) | 12/16 (75.0%) | 14/16 (87.5%) | 12/17 (70.6%) | 15/17 (88.2%) | 24/33 (72.7%) | 29/33 (87.9%) |
+| Hybrid (RRF, k=60) | 11/16 (68.8%) | 15/16 (93.8%) | 14/17 (82.4%) | 17/17 (100.0%) | 25/33 (75.8%) | 32/33 (97.0%) |
 
 ### Refusal evaluation (frozen dev threshold applied to test)
 
 | Method | Rule (tuned on dev) | Dev wrong refusals | Dev wrong answers | Test wrong refusals | Test wrong answers | Test total errors |
 |--------|---------------------|--------------------|-------------------|---------------------|--------------------|-------------------|
 | Dense (MiniLM + Chroma) | score <= 1.12 | 2/16 | 0/6 | 4/17 | 2/5 | 6/22 |
-| BM25 (rank-bm25) | score >= 5.50 | 0/16 | 2/6 | 0/17 | 4/5 | 4/22 |
+| BM25 (rank-bm25) | score >= 3.40 | 1/16 | 0/6 | 5/17 | 1/5 | 6/22 |
 | Hybrid (RRF, k=60) | dense gate <= 1.12 | 2/16 | 0/6 | 4/17 | 2/5 | 6/22 |
 
 **Honest notes on the results:**
-- **Hybrid is not better at hit@1.** It ties dense on test hit@1 (13/17) and is two questions behind overall (24/33 vs 26/33). It is one question ahead on overall hit@3 (32/33 vs 31/33).
-- **Refusal is still imperfect.** Dense wrongly refused 4/17 test questions (including typos like `"sllice"` and `"Wimbeldon"`) and let 2/5 unanswerable questions through (basketball three-point shot and Wimbledon prize money). BM25 refused 0/17 answerable questions, but let 4/5 unanswerable questions through because common words and numbers (`2022`, `match`, `shot`) inflated raw BM25 scores without stopword filtering.
+- **Overall, Dense still leads hit@1 by one question** (26/33 vs 25/33 for Hybrid and 24/33 for BM25). Hybrid is ahead on test hit@1 (14/17 vs 13/17), test hit@3 (17/17 vs 16/17), and overall hit@3 (32/33 vs 31/33), while BM25 trails Dense on both hit@1 and hit@3.
+- **Stopword and bare-year filtering fixed most BM25 false answers, with a trade-off.** After filtering English stopwords and bare 4-digit years (while keeping tennis terms like `"match"` and `"shot"`), BM25 wrong answers on unanswerable test questions fell from 4/5 to 1/5 (only the basketball `"three-point shot"` question still passed). However, BM25 wrong refusals rose from 0/17 to 5/17, leaving all three methods tied at 6/22 total test refusal errors.
+- Dense wrongly refused 4/17 test questions (including typos like `"sllice"` and `"Wimbeldon"`) and let 2/5 unanswerable questions through (basketball three-point shot and Wimbledon prize money).
 - Because RRF scores depend only on rank order rather than absolute relevance, Hybrid reuses the dev-tuned dense distance gate for refusal.
 - **Small dataset:** the 44 questions were written by me for this repo, so differences of one or two questions are noise.
 
