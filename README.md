@@ -2,6 +2,8 @@
 
 [![Tests](https://github.com/ishaanchowdhury1/tennis-rag/actions/workflows/tests.yml/badge.svg)](https://github.com/ishaanchowdhury1/tennis-rag/actions/workflows/tests.yml)
 
+**Live demo:** https://tennis-rag.streamlit.app/ (extractive mode by default, no token needed)
+
 A small, tested Retrieval-Augmented Generation (RAG) project over a 20-section Markdown tennis knowledge base (`tennis_details.md`). It retrieves matching sections with `all-MiniLM-L6-v2` and ChromaDB, refuses with `"I don't know"` when nothing is close enough, and runs out of the box in **extractive mode** with no gated model or API token required. Llama 3.2 1B Instruct is available as an optional mode when `HF_TOKEN` is set.
 
 ## Architecture
