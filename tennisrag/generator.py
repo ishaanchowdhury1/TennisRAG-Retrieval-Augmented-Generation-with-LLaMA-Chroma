@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import os
+import re
 from typing import Protocol, Sequence
 
 from tennisrag.retriever import RetrievedChunk
 
 DEFAULT_LLAMA_MODEL = "meta-llama/Llama-3.2-1B-Instruct"
+
+_CONTEXT_TAG_RE = re.compile(r"<(\s*/?\s*context\s*)>", re.IGNORECASE)
 
 SYSTEM_PROMPT = (
     "You are a tennis reference assistant. "
@@ -28,11 +31,18 @@ class Generator(Protocol):
         ...
 
 
+def _escape_context_tags(text: str) -> str:
+    """Escape literal <context> and </context> tags inside untrusted chunk text."""
+    return _CONTEXT_TAG_RE.sub(r"&lt;\1&gt;", text)
+
+
 def format_context(chunks: Sequence[RetrievedChunk]) -> str:
     """Format retrieved chunks into a labeled plain-text context block."""
     blocks = []
     for item in chunks:
-        blocks.append(f"[{item.chunk.title}]\n{item.chunk.content or item.chunk.title}")
+        title = _escape_context_tags(item.chunk.title)
+        body = _escape_context_tags(item.chunk.content or item.chunk.title)
+        blocks.append(f"[{title}]\n{body}")
     return "\n\n".join(blocks)
 
 
