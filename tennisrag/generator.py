@@ -11,6 +11,18 @@ from tennisrag.retriever import RetrievedChunk
 DEFAULT_LLAMA_MODEL = "meta-llama/Llama-3.2-1B-Instruct"
 
 _CONTEXT_TAG_RE = re.compile(r"<(\s*/?\s*context\s*)>", re.IGNORECASE)
+_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\"'])")
+_WORD_RE = re.compile(r"[a-z0-9]+")
+_STOPWORDS = frozenset(
+    {
+        "a", "an", "the", "is", "are", "was", "were", "be", "been", "being",
+        "in", "on", "at", "to", "for", "of", "with", "by", "from", "as", "into",
+        "and", "or", "but", "if", "so", "it", "its", "this", "that", "these",
+        "those", "do", "does", "did", "can", "could", "will", "would", "should",
+        "have", "has", "had", "how", "what", "when", "where", "who", "which",
+        "why", "many", "much", "there", "their", "they", "you", "your",
+    }
+)
 
 SYSTEM_PROMPT = (
     "You are a tennis reference assistant. "
@@ -63,6 +75,66 @@ def build_messages(
             ),
         },
     ]
+
+
+def _split_sentences(text: str) -> list[str]:
+    """Split text into sentences without breaking on decimals like 23.77."""
+    cleaned = " ".join(text.split())
+    if not cleaned:
+        return []
+    return [s.strip() for s in _SENTENCE_SPLIT_RE.split(cleaned) if s.strip()]
+
+
+def _content_tokens(text: str) -> set[str]:
+    return {
+        token
+        for token in _WORD_RE.findall(text.lower())
+        if token not in _STOPWORDS and len(token) > 1
+    }
+
+
+class ExtractiveGenerator:
+    """No-model generator that quotes the most relevant sentences with citations."""
+
+    def __init__(self, max_sentences: int = 2) -> None:
+        if max_sentences < 1:
+            raise ValueError("max_sentences must be at least 1")
+        self.max_sentences = max_sentences
+
+    def generate(self, question: str, chunks: Sequence[RetrievedChunk]) -> str:
+        if not chunks:
+            return "I don't know the answer"
+
+        query_tokens = _content_tokens(question)
+        scored: list[tuple[int, int, int, str, str]] = []
+        order = 0
+
+        for chunk_rank, item in enumerate(chunks):
+            body = item.chunk.content or item.chunk.title
+            for sentence in _split_sentences(body):
+                sent_tokens = _content_tokens(sentence)
+                overlap = len(query_tokens & sent_tokens)
+                # Prefer higher lexical overlap; break ties by closer retrieved chunk,
+                # then original sentence order.
+                scored.append((overlap, -chunk_rank, -order, sentence, item.chunk.title))
+                order += 1
+
+        if not scored:
+            first = chunks[0].chunk
+            return f'"{first.content or first.title}" — [{first.title}]'
+
+        max_overlap = max(entry[0] for entry in scored)
+        if max_overlap > 0:
+            best = sorted(scored, reverse=True)[: self.max_sentences]
+        else:
+            # No exact keyword overlap (for example, pure synonym paraphrases):
+            # quote the opening sentence(s) of the closest retrieved chunk.
+            top_title = chunks[0].chunk.title
+            best = [
+                entry for entry in scored if entry[4] == top_title
+            ][: self.max_sentences]
+
+        return "\n".join(f'"{sentence}" — [{title}]' for _, _, _, sentence, title in best)
 
 
 class LlamaGenerator:
