@@ -1,6 +1,6 @@
 # TennisRAG
 
-[![Tests](https://github.com/ishaanchowdhury1/TennisRAG-Retrieval-Augmented-Generation-with-LLaMA-Chroma/actions/workflows/tests.yml/badge.svg)](https://github.com/ishaanchowdhury1/TennisRAG-Retrieval-Augmented-Generation-with-LLaMA-Chroma/actions/workflows/tests.yml)
+[![Tests](https://github.com/ishaanchowdhury1/tennis-rag/actions/workflows/tests.yml/badge.svg)](https://github.com/ishaanchowdhury1/tennis-rag/actions/workflows/tests.yml)
 
 A small, tested Retrieval-Augmented Generation (RAG) project over a 20-section Markdown tennis knowledge base (`tennis_details.md`). It retrieves matching sections with `all-MiniLM-L6-v2` and ChromaDB, refuses with `"I don't know"` when nothing is close enough, and runs out of the box in **extractive mode** with no gated model or API token required. Llama 3.2 1B Instruct is available as an optional mode when `HF_TOKEN` is set.
 
@@ -34,8 +34,8 @@ Retrieved chunk text is placed inside `<context>...</context>` delimiters with l
 Requires Python 3.10+.
 
 ```bash
-git clone https://github.com/ishaanchowdhury1/TennisRAG-Retrieval-Augmented-Generation-with-LLaMA-Chroma.git
-cd TennisRAG-Retrieval-Augmented-Generation-with-LLaMA-Chroma
+git clone https://github.com/ishaanchowdhury1/tennis-rag.git
+cd tennis-rag
 pip install -r requirements.txt
 ```
 
