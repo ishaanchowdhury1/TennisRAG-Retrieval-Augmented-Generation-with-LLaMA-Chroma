@@ -10,6 +10,7 @@ from eval.run_eval import (
     evaluate_refusal,
     load_questions,
     reciprocal_rank_fusion,
+    tokenize,
     tune_threshold,
 )
 from tennisrag.kb import Chunk, load_chunks
@@ -36,6 +37,16 @@ def test_questions_file_is_valid_and_matches_kb() -> None:
             assert q.expected_section in titles
         else:
             assert q.expected_section is None
+
+
+def test_tokenize_lowercases_and_filters_stopwords_and_years() -> None:
+    tokens = tokenize("Who won the 2022 Wimbledon final in London, and a 52-week ranking?")
+
+    assert tokens == ["won", "wimbledon", "final", "london", "52", "week", "ranking"]
+    assert "the" not in tokens
+    assert "who" not in tokens
+    assert "2022" not in tokens
+    assert "a" not in tokens
 
 
 def test_bm25_retriever_ranks_relevant_chunk_first(sample_chunks: list[Chunk]) -> None:
