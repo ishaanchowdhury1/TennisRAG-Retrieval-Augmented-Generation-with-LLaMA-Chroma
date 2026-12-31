@@ -11,7 +11,13 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from tennisrag import LlamaGenerator, Retriever, TennisRAG, load_chunks
+from tennisrag import (
+    ExtractiveGenerator,
+    LlamaGenerator,
+    Retriever,
+    TennisRAG,
+    load_chunks,
+)
 
 DEFAULT_KB_PATH = "tennis_details.md"
 SAMPLE_QUESTIONS = [
@@ -21,11 +27,16 @@ SAMPLE_QUESTIONS = [
 ]
 
 
-def build_rag(kb_path: str | Path, k: int, threshold: float) -> TennisRAG:
+def build_rag(
+    kb_path: str | Path,
+    k: int,
+    threshold: float,
+    mode: str = "extractive",
+) -> TennisRAG:
     chunks = load_chunks(kb_path)
     print(f"Loaded {len(chunks)} chunks from {kb_path}")
     retriever = Retriever(chunks)
-    generator = LlamaGenerator()
+    generator = ExtractiveGenerator() if mode == "extractive" else LlamaGenerator()
     return TennisRAG(retriever=retriever, generator=generator, k=k, threshold=threshold)
 
 
@@ -74,8 +85,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--threshold",
         type=float,
-        default=1.0,
-        help="Maximum distance score to accept a chunk (lower is closer, default: 1.0)",
+        default=1.12,
+        help="Maximum distance score to accept a chunk (lower is closer, default: 1.12)",
+    )
+    parser.add_argument(
+        "--mode",
+        choices=("extractive", "llama"),
+        default="extractive",
+        help="Answer mode: extractive quotes relevant sentences with no LLM (default); llama uses Llama-3.2-1B-Instruct.",
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
@@ -97,7 +114,7 @@ def main(argv: list[str] | None = None) -> int:
     if not Path(args.kb).exists():
         raise SystemExit(f"Please put the knowledge base file here first: {args.kb}")
 
-    rag = build_rag(kb_path=args.kb, k=args.k, threshold=args.threshold)
+    rag = build_rag(kb_path=args.kb, k=args.k, threshold=args.threshold, mode=args.mode)
 
     if args.question:
         display_response(args.question, rag)

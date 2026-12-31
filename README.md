@@ -1,40 +1,37 @@
-# TennisRAG: Retrieval-Augmented Generation with Llama and ChromaDB
+# TennisRAG
 
-A small RAG pipeline that answers tennis questions from a Markdown knowledge base. It finds the most relevant sections with semantic search, then lets Llama 3.2 answer using only those sections. If nothing in the knowledge base is close enough, it says "I don't know".
+[![Tests](https://github.com/ishaanchowdhury1/TennisRAG-Retrieval-Augmented-Generation-with-LLaMA-Chroma/actions/workflows/tests.yml/badge.svg)](https://github.com/ishaanchowdhury1/TennisRAG-Retrieval-Augmented-Generation-with-LLaMA-Chroma/actions/workflows/tests.yml)
 
-## How it works
+A small, tested Retrieval-Augmented Generation (RAG) project over a 20-section Markdown tennis knowledge base (`tennis_details.md`). It retrieves matching sections with `all-MiniLM-L6-v2` and ChromaDB, refuses with `"I don't know"` when nothing is close enough, and runs out of the box in **extractive mode** with no gated model or API token required. Llama 3.2 1B Instruct is available as an optional mode when `HF_TOKEN` is set.
 
+## Architecture
+
+```text
+tennis_details.md (20 ## sections)
+        │
+        ▼
+  tennisrag/kb.py          split by "##", keeping section titles
+        │
+        ▼
+  tennisrag/retriever.py   MiniLM embeddings (lazy) + ChromaDB (L2 distance)
+        │
+   User question ──► top-k chunks filtered by distance threshold (default <= 1.12)
+        │
+        ├── nothing within threshold ──► refused=True ("I don't know")
+        │
+        └── matching chunks ──► tennisrag/generator.py
+                                  ├── ExtractiveGenerator (default, no model)
+                                  └── LlamaGenerator (optional, lazy, needs HF_TOKEN)
+                                        │
+                                        ▼
+                            answer + source sections + scores
 ```
-tennis_details.md
-      │
-      ▼
-Markdown splitter (one chunk per ## section)
-      │
-      ▼
-MiniLM embeddings (all-MiniLM-L6-v2)
-      │
-      ▼
-ChromaDB vector store (in memory)
-      │
-User question ─► similarity search ─► best 2 chunks
-                                           │
-                                           ▼
-                              Llama 3.2 1B Instruct ─► answer
-```
 
-## Features
+Retrieved chunk text is placed inside `<context>...</context>` delimiters with literal context tags escaped in `format_context()`, and the Llama system prompt instructs the model to treat context strictly as untrusted data.
 
-- **Markdown-aware chunking:** one chunk per `##` section, with the section title kept in the text
-- **Semantic search:** `all-MiniLM-L6-v2` embeddings and ChromaDB
-- **"I don't know" guard:** if the best match is too far away (score above the threshold), the model is not asked at all
-- **Grounded answers:** Llama is told to answer only from the retrieved text
-- **Runs out of the box:** a sample knowledge base `tennis_details.md` is included. You can replace it with your own, as long as it uses `##` headers.
+## Quick start (no token needed)
 
-## Run it
-
-You need Python 3.10 or newer.
-
-1. Clone and install:
+Requires Python 3.10+.
 
 ```bash
 git clone https://github.com/ishaanchowdhury1/TennisRAG-Retrieval-Augmented-Generation-with-LLaMA-Chroma.git
@@ -42,47 +39,43 @@ cd TennisRAG-Retrieval-Augmented-Generation-with-LLaMA-Chroma
 pip install -r requirements.txt
 ```
 
-2. Llama 3.2 is a gated model. Accept its license at https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct, then set your Hugging Face token as an environment variable named `HF_TOKEN`.
-
-3. Run:
+### Streamlit web demo (extractive mode by default)
 
 ```bash
+streamlit run app.py
+```
+
+The app opens in **Extractive (no model needed)** mode, shows the quoted answer with section citations, lists retrieved source sections and distance scores, and displays `"I don't know"` when a question is refused. Example buttons include an out-of-domain football question.
+
+### Command line
+
+```bash
+# Default extractive mode (runs 3 sample questions)
 python Tennis.py
+
+# Ask a single question
+python Tennis.py --question "How does a tiebreak work at 6-6?"
+
+# Interactive loop
+python Tennis.py --interactive
 ```
 
-The script asks three test questions: two about tennis, and one that is not in the knowledge base (it should answer "I don't know the answer").
+### Optional: Llama 3.2 1B mode
 
-## Settings you can change
+Llama 3.2 1B Instruct is a gated model. To enable it:
 
-In `Tennis.py`, the function `retrieve_and_generate(query, k=2, threshold=1.0)`:
+1. Accept the license at https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct.
+2. Export your token in the environment (never put tokens in code):
+   ```bash
+   export HF_TOKEN="your_token_here"
+   ```
+3. Switch the sidebar radio in `app.py` to **Llama 3.2 1B**, or run `python Tennis.py --mode llama`.
 
-- `k`: how many chunks to retrieve
-- `threshold`: how close a chunk must be to count. Lower score means a closer match. If you get "I don't know" too often, try `1.2`.
-
-## Project structure
-
-```
-├── Tennis.py           # the full RAG pipeline
-├── tennis_details.md   # sample knowledge base (replace with your own)
-├── requirements.txt    # Python dependencies
-└── README.md
-```
-
-## Tech stack
-
-| Library | Purpose |
-|---------|---------|
-| langchain-community | Document loading and the Chroma connection |
-| langchain-text-splitters | Markdown header splitting |
-| langchain-huggingface, sentence-transformers | MiniLM embeddings |
-| chromadb | Vector database |
-| transformers | Llama 3.2 text generation |
+If `HF_TOKEN` is missing in the Streamlit app, it shows a clear warning instead of crashing.
 
 ## Evaluation
 
-We evaluated three retrievers on `eval/questions.json` against the 20-section `tennis_details.md`: **44 labelled questions** (33 answerable, 11 unanswerable), split 50/50 into a **dev set** (22: 16 answerable, 6 unanswerable) and a held-out **test set** (22: 17 answerable, 5 unanswerable). Answerable questions use paraphrased wording, synonyms, and a few typos. Refusal thresholds were tuned on the **dev set only** and frozen before evaluating on the test set.
-
-Reproduce it with:
+Evaluated with `eval/run_eval.py` on `eval/questions.json` against the 20-section `tennis_details.md`: **44 labelled questions** (33 answerable with paraphrases, synonyms, and a few typos; 11 unanswerable), split 50/50 into a **dev set** (22: 16 answerable, 6 unanswerable) and a held-out **test set** (22: 17 answerable, 5 unanswerable). Refusal thresholds were tuned on the **dev set only** and frozen before evaluating on the test set.
 
 ```bash
 python eval/run_eval.py          # add --offline to use only a cached MiniLM model
@@ -106,17 +99,50 @@ Full per-question error details are saved in [`eval/results.md`](eval/results.md
 | BM25 (rank-bm25) | score >= 5.30 | 0/16 | 2/6 | 0/17 | 4/5 | 4/22 |
 | Hybrid (RRF, k=60) | dense gate <= 1.12 | 2/16 | 0/6 | 4/17 | 2/5 | 6/22 |
 
-**Honest takeaways:**
-- **Hybrid is not better at hit@1.** It ties dense on test hit@1 (13/17) and trails dense by one question overall (23/33 vs 24/33). It edges ahead by one question on overall hit@3 (32/33 vs 31/33).
-- **Refusal is still brittle on both sides:** dense wrongly refused 4/17 test questions (including ones with typos like `"sllice"` and `"Wimbeldon"`) and let 2/5 unanswerable questions through (basketball three-point shot and Wimbledon prize money). BM25 refused 0/17 answerable questions, but let 4/5 unanswerable questions through because common words and numbers (e.g. `2022`, `match`, `shot`) inflate raw BM25 scores without stopword filtering.
-- Because RRF scores depend only on rank order, raw RRF scores cannot separate in-domain from out-of-domain queries, so Hybrid reuses the dev-tuned dense distance gate for refusal.
-- **Small sample size:** this question set has only 44 questions and was written by me, so differences of one or two questions are noise rather than a conclusive winner.
+**Honest notes on the results:**
+- **Hybrid is not better at hit@1.** It ties dense on test hit@1 (13/17) and is one question behind overall (23/33 vs 24/33). It is one question ahead on overall hit@3 (32/33 vs 31/33).
+- **Refusal is still imperfect.** Dense wrongly refused 4/17 test questions (including typos like `"sllice"` and `"Wimbeldon"`) and let 2/5 unanswerable questions through (basketball three-point shot and Wimbledon prize money). BM25 refused 0/17 answerable questions, but let 4/5 unanswerable questions through because common words and numbers (`2022`, `match`, `shot`) inflated raw BM25 scores without stopword filtering.
+- Because RRF scores depend only on rank order rather than absolute relevance, Hybrid reuses the dev-tuned dense distance gate for refusal.
+- **Small dataset:** the 44 questions were written by me for this repo, so differences of one or two questions are noise.
+
+## Running tests
+
+Tests are fully offline and fast (no model downloads or `HF_TOKEN` needed):
+
+```bash
+pip install -r requirements-dev.txt
+pytest -v
+```
+
+CI runs `pytest -v` on Python 3.11 and 3.12 via [`.github/workflows/tests.yml`](.github/workflows/tests.yml).
+
+## Project structure
+
+```text
+├── tennisrag/
+│   ├── kb.py             # Markdown ## chunker
+│   ├── retriever.py      # ChromaDB retriever with pluggable lazy embedder
+│   ├── generator.py      # ExtractiveGenerator, LlamaGenerator (lazy), prompt escaping
+│   └── rag.py            # TennisRAG pipeline and RAGResponse dataclass
+├── app.py                # Streamlit demo (extractive default + optional Llama mode)
+├── Tennis.py             # CLI entry point (--question, --interactive, --mode)
+├── tennis_details.md     # 20-section factual tennis knowledge base
+├── eval/
+│   ├── questions.json    # 44 labelled questions (dev/test split)
+│   ├── run_eval.py       # Dense vs BM25 vs RRF evaluation script
+│   └── results.md        # Saved evaluation output and error analysis
+├── tests/                # Offline pytest suite + Streamlit AppTest
+├── requirements.txt
+└── requirements-dev.txt
+```
 
 ## Limitations
 
-- It answers from one small Markdown file, and it is a learning project, not a production system.
-- A 1B model can still make mistakes, even with good context. Check the printed context if an answer looks wrong.
-- The first run downloads the models, which can take a few minutes.
+- **Small knowledge base:** answers come from one 20-section Markdown file (`tennis_details.md`), so valid tennis topics outside those sections are refused or missed.
+- **1B model reliability:** even with grounded context, a 1-billion-parameter model can still paraphrase inaccurately or miss details; always check the cited source sections.
+- **Extractive mode only quotes:** it returns matching sentences verbatim with section citations rather than synthesizing a new explanation.
+- **No streaming or multi-turn memory:** each question is answered independently in a single call.
+- **Single-file, in-memory index:** ChromaDB runs in memory on startup and is not built for large multi-document corpora.
 
 ## Author
 

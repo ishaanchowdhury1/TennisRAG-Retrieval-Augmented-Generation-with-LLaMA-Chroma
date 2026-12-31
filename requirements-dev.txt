@@ -1,4 +1,5 @@
 chromadb>=0.5
 rank-bm25>=0.2.2
+streamlit>=1.35
 numpy
 pytest>=8.0
