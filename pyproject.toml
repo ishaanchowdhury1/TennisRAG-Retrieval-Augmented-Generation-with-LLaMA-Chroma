@@ -1,0 +1,9 @@
+[project]
+name = "tennisrag"
+version = "0.1.0"
+description = "Small RAG pipeline over a Markdown tennis knowledge base"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
